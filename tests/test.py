@@ -161,3 +161,41 @@ arrow=L.eval('''function(ns)
   return table.concat(out," | ")
 end''')
 print('arrow',arrow(ns))
+
+# 1.2.1: the pins moved by Spots.lua, and shift + right-click on the minimap button
+spots=L.eval('''function(ns)
+  local out={}
+  for id,list in pairs(ns.Data.spots) do local z=ns.byMap[id]
+    for name,at in pairs(list) do local hit
+      for _,p in ipairs(z and z.pieces or {}) do if ns.Data.names[p.n]:match("^[^|]*")==name then hit=("%.1f,%.1f"):format(p.x*100,p.y*100) end end
+      out[#out+1]=name.."="..tostring(hit) end end
+  table.sort(out)
+  IsShiftKeyDown=function() return true end
+  local b=ExplorersMapMinimapButton local before=ExplorersMapDB.guideArrow local pins=ExplorersMapDB.pins
+  b._scripts.OnClick(b,"RightButton") out[#out+1]="shift: arrow "..tostring(before).."->"..tostring(ExplorersMapDB.guideArrow).." pins unchanged="..tostring(pins==ExplorersMapDB.pins)
+  IsShiftKeyDown=function() return false end
+  b._scripts.OnClick(b,"RightButton") out[#out+1]="plain: pins "..tostring(pins).."->"..tostring(ExplorersMapDB.pins)
+  b._scripts.OnClick(b,"RightButton") b._scripts.OnEnter(b)
+  return table.concat(out," | ")
+end''')
+print('spots',spots(ns))
+# the achievements: Dustwallow's Den of Flame shows explored on the map, but its line isn't done
+ach=L.eval('''function(ns)
+  local z=ns.byMap[1445] local den
+  for _,p in ipairs(z.pieces) do if ns.Data.names[p.n]:match("^The Den") then den=p end end
+  local function count() local n=0 for _,p in ipairs(z.pieces) do if p.explored then n=n+1 end end return n end
+  MOCK.explored[1445]={} for _,p in ipairs(z.pieces) do table.insert(MOCK.explored[1445],{offsetX=p.ox,offsetY=p.oy}) end
+  local done={}
+  GetCategoryList=function() return {97} end
+  GetCategoryNumAchievements=function() return 2 end
+  GetAchievementInfo=function(cat,i) return 800+i end
+  GetAchievementNumCriteria=function(id) return id==801 and #z.pieces or 3 end
+  GetAchievementCriteriaInfo=function(id,c)
+    if id==802 then return "Kill "..c, 0, false end
+    local p=z.pieces[c] return ns.Data.names[p.n]:match("^[^|]*"), 43, p~=den or done.den==true end
+  local out={}
+  ns.Scan() out[#out+1]="den on map, line not done: "..count().."/"..#z.pieces.." den="..tostring(den.explored)
+  done.den=true MOCK.now=900 ns.Scan() out[#out+1]="line done: "..count().."/"..#z.pieces.." den="..tostring(den.explored).." last="..tostring(MOCK.log[#MOCK.log])
+  return table.concat(out," | ")
+end''')
+print('achievements',ach(ns))

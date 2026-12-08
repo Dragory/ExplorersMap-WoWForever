@@ -3,7 +3,7 @@
 -- Data.lua lists every piece there is, so the rest are the ones still to find.
 --   ns.zones[i] = { mapID, maps, c (continent), n (name index), pieces, total, done, width, height (yards) }
 --   piece = { zone, n (name index), x, y (on the zone's map, 0..1), r (radius, share of the map's width),
---             ox, oy (the piece's corner on the map art), explored }
+--             ox, oy (the piece's corner on the map art), seen (the map shows it), explored (and it counts) }
 
 local ADDON, ns = ...
 ExplorersMap = ns
@@ -162,6 +162,17 @@ local function Build()
 						x = (x + w / 2) / W, y = (y + h / 2) / H, r = radius, explored = false }
 				end
 			end
+			-- (some pins moved to where the area really counts: Spots.lua)
+			local spots = ns.Data.spots
+			for _, id in ipairs(maps) do
+				local moved = spots and spots[id]
+				if moved then
+					for _, p in ipairs(zone.pieces) do
+						local at = moved[(strsplit("|", ns.Data.names[p.n] or ""))]
+						if at then p.x, p.y = at[1] / 100, at[2] / 100 end
+					end
+				end
+			end
 			zone.total = #zone.pieces
 			ns.zones[#ns.zones + 1] = zone
 			for _, id in ipairs(maps) do ns.byMap[id] = zone end
@@ -169,6 +180,7 @@ local function Build()
 	end
 end
 
+-- the pieces of a zone's map the game shows explored (p.seen: once seen, always)
 local function ScanZone(zone)
 	local seen = {}
 	for _, id in ipairs(zone.maps) do
@@ -179,28 +191,105 @@ local function ScanZone(zone)
 			end
 		end
 	end
-	local found
 	for _, p in ipairs(zone.pieces) do
-		if not p.explored then
+		if not p.seen then
 			for _, info in ipairs(seen) do
 				if math.abs(info.offsetX - p.ox) <= TOLERANCE and math.abs(info.offsetY - p.oy) <= TOLERANCE then
-					p.explored = true
-					found = found or {}
-					found[#found + 1] = p
+					p.seen = true
 					break
 				end
 			end
 		end
 	end
-	return found
 end
 
--- reads what's explored now; a piece once seen explored stays so (the game never takes it back)
+-- The exploration achievements, where the game has them. A piece of map can show as explored
+-- before its area counts (one piece may cover several areas: The Den of Flame), so while the
+-- achievement's line for an area is still to do, its pin stays. They are only ever used that
+-- way round: an achievement done (on another character, say) never hides a pin.
+-- links[piece] = { achievement id, criteria index }
+local links, tries = nil, 0
+local function Normal(name)
+	name = strlower(tostring(name or ""))
+	for _, word in ipairs({ "the ", "el ", "la ", "los ", "las " }) do
+		if name:sub(1, #word) == word then name = name:sub(#word + 1) break end
+	end
+	return (name:gsub("[%s%p]", ""))
+end
+
+local function Link()
+	links = {}
+	if type(GetCategoryList) ~= "function" or type(GetCategoryNumAchievements) ~= "function"
+		or type(GetAchievementInfo) ~= "function" or type(GetAchievementNumCriteria) ~= "function"
+		or type(GetAchievementCriteriaInfo) ~= "function" then return end
+	-- every name of every piece (English and Spanish), and the pieces it may be
+	local byName = {}
+	for _, zone in ipairs(ns.zones) do
+		for _, p in ipairs(zone.pieces) do
+			for name in tostring(ns.Data.names[p.n] or ""):gmatch("[^|]+") do
+				local key = Normal(name)
+				byName[key] = byName[key] or {}
+				byName[key][#byName[key] + 1] = p
+			end
+		end
+	end
+	local okList, cats = pcall(GetCategoryList)
+	if not okList or type(cats) ~= "table" then return end
+	for _, cat in ipairs(cats) do
+		local okCount, count = pcall(GetCategoryNumAchievements, cat, true)
+		for i = 1, (okCount and tonumber(count) or 0) do
+			local okInfo, id = pcall(GetAchievementInfo, cat, i)
+			local okNum, num = pcall(GetAchievementNumCriteria, id)
+			if okInfo and id and okNum and (tonumber(num) or 0) >= 2 then
+				-- its lines that are areas to explore, and the zone most of them belong to
+				local lines, votes = {}, {}
+				for c = 1, num do
+					local okC, text, kind = pcall(GetAchievementCriteriaInfo, id, c)
+					local pieces = okC and kind == 43 and byName[Normal(text)]
+					if pieces then
+						lines[#lines + 1] = { c, pieces }
+						for _, p in ipairs(pieces) do votes[p.zone] = (votes[p.zone] or 0) + 1 end
+					end
+				end
+				local best, most = nil, 1
+				for zone, n in pairs(votes) do if n > most then best, most = zone, n end end
+				if best then
+					for _, line in ipairs(lines) do
+						for _, p in ipairs(line[2]) do
+							if p.zone == best then links[p] = { id, line[1] } end
+						end
+					end
+				end
+			end
+		end
+	end
+end
+
+-- false when the achievement says this piece's area is still to explore
+local function Counted(p)
+	local link = links and links[p]
+	if not link then return true end
+	local ok, _, _, done = pcall(GetAchievementCriteriaInfo, link[1], link[2])
+	if ok and done == false then return false end
+	return true
+end
+
+-- reads what's explored now: the map's pieces (once seen, always), checked against the achievements
 function ns.Scan()
 	local news = {}
+	-- (the achievements may not be there yet at login: a few more tries, until they link)
+	if not (links and next(links)) and tries < 5 then
+		tries = tries + 1
+		local ok, err = pcall(Link)
+		if not ok then links = {} if geterrorhandler then geterrorhandler()(err) end end
+	end
 	for _, zone in ipairs(ns.zones) do
-		local ok, found = pcall(ScanZone, zone)
-		if ok and found then for _, p in ipairs(found) do news[#news + 1] = p end end
+		pcall(ScanZone, zone)
+		for _, p in ipairs(zone.pieces) do
+			local explored = p.seen and Counted(p) or false
+			if explored and not p.explored then news[#news + 1] = p end
+			p.explored = explored
+		end
 	end
 	local total, done = 0, 0
 	for _, zone in ipairs(ns.zones) do
@@ -336,11 +425,11 @@ events:SetScript("OnEvent", function(_, event, arg)
 		if event == "PLAYER_ENTERING_WORLD" then ns.quietUntil = GetTime() + 8 end
 		ns.QueueScan(event == "PLAYER_ENTERING_WORLD" and 1.5 or 0.4)
 		-- (the pins may depend on where the character is: its zone, its continent, a dungeon)
-		if event ~= "MAP_EXPLORATION_UPDATED" then ns.Notify("zone") end
+		if event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED_NEW_AREA" or event == "ZONE_CHANGED" then ns.Notify("zone") end
 	end
 end)
 for _, event in ipairs({ "ADDON_LOADED", "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "MAP_EXPLORATION_UPDATED",
-	"ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED", "PLAYER_LEVEL_UP" }) do
+	"ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED", "PLAYER_LEVEL_UP", "CRITERIA_UPDATE", "ACHIEVEMENT_EARNED" }) do
 	pcall(events.RegisterEvent, events, event)
 end
 
