@@ -77,5 +77,7 @@ C_Map.GetWorldPosFromMapPos = function(id, v) return 1, { GetXY = function() ret
 C_MapExplorationInfo = { GetExploredMapTextures = function(id) return MOCK.explored[id] end }
 function MOCK.RunTimers() local t = MOCK.timers MOCK.timers = {} for _, fn in ipairs(t) do fn() end end
 -- any other global the addon reads must be one it checks for: these are absent on purpose
-local absent = { OpenMapAPI = true, ExplorersMapDB = true, ExplorersMap = true, issecretvalue = true }
+local absent = { OpenMapAPI = true, ExplorersMapDB = true, ExplorersMap = true, issecretvalue = true,
+	GetCategoryList = true, GetCategoryNumAchievements = true, GetAchievementInfo = true,
+	GetAchievementNumCriteria = true, GetAchievementCriteriaInfo = true, IsShiftKeyDown = true }
 setmetatable(_G, { __index = function(_, k) if absent[k] or k:match("^SLASH_") or k == "ExplorersMapFrame" or k == "ExplorersMapMinimapButton" then return nil end error("undefined global: " .. tostring(k), 2) end })

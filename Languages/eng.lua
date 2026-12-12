@@ -94,6 +94,7 @@ ExplorersMap_Language({
 		GUIDE_TIP = "Tip: an area counts once you step into it. Keep to roads and the edges of camps.",
 		MM_LEFT = "Left-click: open ExplorersMap",
 		MM_RIGHT = "Right-click: show or hide the map pins",
+		MM_SHIFT_RIGHT = "Shift + right-click: show or hide the guide arrow",
 		MM_DRAG = "Drag: move this button",
 		DISCOVERED_MSG = "Discovered %s (%s): %d/%d in this zone, %.1f%% of the world.",
 		TOAST_TITLE = "Discovered: %s",

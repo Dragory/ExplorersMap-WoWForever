@@ -1,5 +1,6 @@
 -- ExplorersMap: its button on the minimap. Left-click opens the window, right-click shows or
--- hides the map pins, dragging moves it round the minimap (ExplorersMapDB.angle).
+-- hides the map pins, shift + right-click the guide arrow, dragging moves it round the minimap
+-- (ExplorersMapDB.angle).
 
 local _, ns = ...
 local T = ns.T
@@ -22,6 +23,7 @@ local function Tooltip(self)
 	GameTooltip:AddLine(" ")
 	GameTooltip:AddLine(T("MM_LEFT"), 0.6, 0.6, 0.6)
 	GameTooltip:AddLine(T("MM_RIGHT"), 0.6, 0.6, 0.6)
+	GameTooltip:AddLine(T("MM_SHIFT_RIGHT"), 0.6, 0.6, 0.6)
 	GameTooltip:AddLine(T("MM_DRAG"), 0.6, 0.6, 0.6)
 	GameTooltip:Show()
 end
@@ -57,7 +59,10 @@ local function Build()
 	border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
 	border:SetPoint("TOPLEFT")
 	button:SetScript("OnClick", function(self, mouse)
-		if mouse == "RightButton" then
+		if mouse == "RightButton" and IsShiftKeyDown and IsShiftKeyDown() then
+			if ns.SetArrow then ns.SetArrow(not ExplorersMapDB.guideArrow) end
+			ns.Print(T(ExplorersMapDB.guideArrow and "ARROW_ON" or "ARROW_OFF"))
+		elseif mouse == "RightButton" then
 			ns.SetPins(not ExplorersMapDB.pins)
 			ns.Print(T(ExplorersMapDB.pins and "PINS_ON" or "PINS_OFF"))
 		elseif ns.ToggleWindow then

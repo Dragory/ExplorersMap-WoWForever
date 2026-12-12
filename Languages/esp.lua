@@ -87,6 +87,7 @@ ExplorersMap_Language({
 		GUIDE_TIP = "Consejo: un área cuenta al pisarla. Ve por los caminos y el borde de los campamentos.",
 		MM_LEFT = "Clic izquierdo: abrir ExplorersMap",
 		MM_RIGHT = "Clic derecho: mostrar u ocultar los pines del mapa",
+		MM_SHIFT_RIGHT = "Shift + clic derecho: mostrar u ocultar la flecha guía",
 		MM_DRAG = "Arrastrar: mover este botón",
 		DISCOVERED_MSG = "Descubriste %s (%s): %d/%d en esta zona, %.1f%% del mundo.",
 		TOAST_TITLE = "Descubierto: %s",
